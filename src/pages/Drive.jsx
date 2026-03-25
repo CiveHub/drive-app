@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { getFiles, downloadFile, uploadFile, deleteFile } from '../api';
 import UserMenu from '../components/UserMenu';
+import ThemeToggle from '../components/ThemeToggle';
 import './Drive.css';
 
 const IconFolder = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>;
@@ -123,6 +124,7 @@ export default function Drive() {
             <input type="text" placeholder="Search files, folders..." />
           </div>
           <div className="header-actions">
+            <ThemeToggle />
             <UserMenu />
           </div>
         </header>
