@@ -71,6 +71,31 @@ export function requireAuth() {
   return token;
 }
 
+export function parseJwtPayload(token) {
+  if (!token || typeof token !== 'string') return null;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = atob(base64);
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
+export function getUserFromToken() {
+  if (typeof window === 'undefined') return null;
+  const token = localStorage.getItem(TOKEN_KEY);
+  const payload = parseJwtPayload(token);
+  if (!payload || !payload.email) return null;
+  return {
+    email: payload.email,
+    tenant_name: payload.tenant_name || null,
+    roles: Array.isArray(payload.roles) ? payload.roles : payload.roles ? (typeof payload.roles === 'string' ? payload.roles.split(',') : [payload.roles]) : [],
+  };
+}
+
 export function redirectToLogin() {
   const returnUrl = encodeURIComponent(window.location.href);
   window.location.href = `${LANDING_URL}/login?app=drive&redirect=${returnUrl}`;
