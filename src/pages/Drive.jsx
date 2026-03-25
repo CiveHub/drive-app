@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { getFiles, downloadFile, uploadFile, deleteFile } from '../api';
 import UserMenu from '../components/UserMenu';
 import ThemeToggle from '../components/ThemeToggle';
+import { useToast, ToastContainer } from '../components/Toast';
 import './Drive.css';
 
 const IconFolder = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>;
@@ -15,7 +16,9 @@ export default function Drive() {
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [confirmModal, setConfirmModal] = useState({ open: false, fileId: null });
   const fileInputRef = useRef(null);
+  const { toasts, addToast, removeToast } = useToast();
 
   useEffect(() => {
     loadFiles();
@@ -36,19 +39,21 @@ export default function Drive() {
   const handleDownload = async (file) => {
     try {
       await downloadFile(file.id, file.name);
+      addToast(`Downloading ${file.name}`, 'success');
     } catch (err) {
-      alert('Failed to download file');
+      addToast('Failed to download file', 'error');
     }
   };
 
   const handleDelete = async (fileId) => {
-    if (!confirm('Are you sure you want to delete this file?')) return;
     try {
       await deleteFile(fileId);
       setFiles(files.filter(f => f.id !== fileId));
+      addToast('File deleted', 'success');
     } catch (err) {
-      alert('Delete failed');
+      addToast('Delete failed', 'error');
     }
+    setConfirmModal({ open: false, fileId: null });
   };
 
   const handleUpload = async (e) => {
@@ -57,9 +62,10 @@ export default function Drive() {
 
     try {
       await uploadFile(file);
-      loadFiles(); // Refresh list
+      addToast('File uploaded successfully!', 'success');
+      loadFiles();
     } catch (err) {
-      alert('Upload failed: ' + err.message);
+      addToast('Upload failed: ' + err.message, 'error');
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
@@ -108,12 +114,15 @@ export default function Drive() {
         <div className="storage-info">
           <div className="storage-text">
             <span>Storage</span>
-            <span>75% used</span>
+            <span>Free Tier</span>
           </div>
           <div className="storage-bar">
-            <div className="storage-fill" style={{ width: '75%' }} />
+            <div className="storage-fill" style={{ width: '0%' }} />
           </div>
-          <p>3.7 GB of 5 GB used</p>
+          <p>0 MB of 500 MB used</p>
+          <p style={{ fontSize: '0.7rem', color: 'var(--muted)', marginTop: '0.25rem' }}>
+            Starter: 5 GB · Enterprise: 15 GB
+          </p>
         </div>
       </aside>
 
@@ -159,7 +168,7 @@ export default function Drive() {
                     <button title="Download" onClick={() => handleDownload(file)}>
                       <IconDownload />
                     </button>
-                    <button title="Delete" className="btn-delete" onClick={() => handleDelete(file.id)}>
+                    <button title="Delete" className="btn-delete" onClick={() => setConfirmModal({ open: true, fileId: file.id })}>
                       <IconTrash />
                     </button>
                     <button title="Share"><IconShare /></button>
@@ -170,6 +179,21 @@ export default function Drive() {
           )}
         </div>
       </main>
+
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
+
+      {confirmModal.open && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }} onClick={() => setConfirmModal({ open: false, fileId: null })}>
+          <div style={{ background: 'var(--surface-elevated)', border: '1px solid var(--border)', borderRadius: '16px', padding: '2rem', maxWidth: '380px', width: '100%' }} onClick={e => e.stopPropagation()}>
+            <h3 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Delete File</h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>Are you sure? This action cannot be undone.</p>
+            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+              <button onClick={() => setConfirmModal({ open: false, fileId: null })} style={{ padding: '0.6rem 1.25rem', borderRadius: '10px', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>Cancel</button>
+              <button onClick={() => handleDelete(confirmModal.fileId)} style={{ padding: '0.6rem 1.25rem', borderRadius: '10px', background: '#ef4444', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer' }}>Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
