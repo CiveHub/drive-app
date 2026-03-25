@@ -11,12 +11,23 @@ const IconUpload = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="n
 const IconShare = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>;
 const IconDownload = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>;
 const IconTrash = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>;
+const IconMenu = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>;
+const IconX = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>;
+
+/* Nav icons */
+const IconFiles = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>;
+const IconClock = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>;
+const IconStar = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>;
+const IconUsers = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
+const IconHardDrive = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></svg>;
 
 export default function Drive() {
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [confirmModal, setConfirmModal] = useState({ open: false, fileId: null });
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [activeView, setActiveView] = useState('all');
   const fileInputRef = useRef(null);
   const { toasts, addToast, removeToast } = useToast();
 
@@ -29,6 +40,7 @@ export default function Drive() {
     try {
       const data = await getFiles();
       setFiles(data);
+      setError(null);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -79,12 +91,33 @@ export default function Drive() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
+  const VIEW_TITLES = {
+    all: 'All Files',
+    recent: 'Recent Files',
+    starred: 'Starred',
+    shared: 'Shared with Me',
+    team: 'Team Drive',
+  };
+
+  const VIEW_DESCS = {
+    all: "Manage and organize your organization's assets.",
+    recent: 'Files you opened recently.',
+    starred: 'Your important bookmarked files.',
+    shared: 'Files others have shared with you.',
+    team: 'Collaborative team storage.',
+  };
+
   return (
     <div className="drive-container">
-      <aside className="drive-sidebar">
-        <div className="drive-logo">
-          <div className="logo-box"><IconFolder /></div>
-          <span>CiveHub Drive</span>
+      {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
+
+      <aside className={`drive-sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <div className="sidebar-top-row">
+          <div className="drive-logo">
+            <div className="logo-box"><IconFolder /></div>
+            <span>CiveHub Drive</span>
+          </div>
+          <button className="sidebar-close-btn" onClick={() => setSidebarOpen(false)}><IconX /></button>
         </div>
         
         <input 
@@ -100,14 +133,24 @@ export default function Drive() {
         <nav className="drive-nav">
           <div className="nav-group">
             <label>My Files</label>
-            <button className="nav-item active">All Files</button>
-            <button className="nav-item">Recent</button>
-            <button className="nav-item">Starred</button>
+            <button className={`nav-item ${activeView === 'all' ? 'active' : ''}`} onClick={() => { setActiveView('all'); setSidebarOpen(false); }}>
+              <IconFiles /> All Files
+            </button>
+            <button className={`nav-item ${activeView === 'recent' ? 'active' : ''}`} onClick={() => { setActiveView('recent'); setSidebarOpen(false); }}>
+              <IconClock /> Recent
+            </button>
+            <button className={`nav-item ${activeView === 'starred' ? 'active' : ''}`} onClick={() => { setActiveView('starred'); setSidebarOpen(false); }}>
+              <IconStar /> Starred
+            </button>
           </div>
           <div className="nav-group">
             <label>Shared</label>
-            <button className="nav-item">Shared with me</button>
-            <button className="nav-item">Team Drive</button>
+            <button className={`nav-item ${activeView === 'shared' ? 'active' : ''}`} onClick={() => { setActiveView('shared'); setSidebarOpen(false); }}>
+              <IconUsers /> Shared with me
+            </button>
+            <button className={`nav-item ${activeView === 'team' ? 'active' : ''}`} onClick={() => { setActiveView('team'); setSidebarOpen(false); }}>
+              <IconHardDrive /> Team Drive
+            </button>
           </div>
         </nav>
 
@@ -128,9 +171,14 @@ export default function Drive() {
 
       <main className="drive-main">
         <header className="drive-header">
-          <div className="search-wrap">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="text" placeholder="Search files, folders..." />
+          <div className="header-left">
+            <button className="hamburger-btn" onClick={() => setSidebarOpen(true)}>
+              <IconMenu />
+            </button>
+            <div className="search-wrap">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" placeholder="Search files, folders..." />
+            </div>
           </div>
           <div className="header-actions">
             <ThemeToggle />
@@ -140,14 +188,27 @@ export default function Drive() {
 
         <div className="drive-content">
           <div className="content-intro">
-            <h1>All Files</h1>
-            <p>Manage and organize your organization's assets.</p>
+            <h1>{VIEW_TITLES[activeView]}</h1>
+            <p>{VIEW_DESCS[activeView]}</p>
           </div>
 
           {loading ? (
             <div className="drive-loading">Loading your files...</div>
           ) : error ? (
-            <div className="drive-error">Error: {error}</div>
+            <div className="drive-error">
+              <div className="error-icon">⚠️</div>
+              <p>Error: {error}</p>
+              <button className="retry-btn" onClick={loadFiles}>Try Again</button>
+            </div>
+          ) : files.length === 0 ? (
+            <div className="drive-empty">
+              <div className="empty-icon"><IconFolder /></div>
+              <h3>No files yet</h3>
+              <p>Upload your first file to get started</p>
+              <button className="btn-upload-inline" onClick={() => fileInputRef.current?.click()}>
+                <IconUpload /> Upload File
+              </button>
+            </div>
           ) : (
             <div className="file-grid">
               {files.map(file => (
@@ -183,13 +244,13 @@ export default function Drive() {
       <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {confirmModal.open && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }} onClick={() => setConfirmModal({ open: false, fileId: null })}>
-          <div style={{ background: 'var(--surface-elevated)', border: '1px solid var(--border)', borderRadius: '16px', padding: '2rem', maxWidth: '380px', width: '100%' }} onClick={e => e.stopPropagation()}>
-            <h3 style={{ marginTop: 0, marginBottom: '0.5rem' }}>Delete File</h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>Are you sure? This action cannot be undone.</p>
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
-              <button onClick={() => setConfirmModal({ open: false, fileId: null })} style={{ padding: '0.6rem 1.25rem', borderRadius: '10px', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}>Cancel</button>
-              <button onClick={() => handleDelete(confirmModal.fileId)} style={{ padding: '0.6rem 1.25rem', borderRadius: '10px', background: '#ef4444', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer' }}>Delete</button>
+        <div className="confirm-overlay" onClick={() => setConfirmModal({ open: false, fileId: null })}>
+          <div className="confirm-modal" onClick={e => e.stopPropagation()}>
+            <h3>Delete File</h3>
+            <p>Are you sure? This action cannot be undone.</p>
+            <div className="confirm-actions">
+              <button className="confirm-cancel" onClick={() => setConfirmModal({ open: false, fileId: null })}>Cancel</button>
+              <button className="confirm-delete" onClick={() => handleDelete(confirmModal.fileId)}>Delete</button>
             </div>
           </div>
         </div>
