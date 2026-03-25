@@ -20,26 +20,35 @@ const IconClock = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="no
 const IconStar = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>;
 const IconUsers = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
 const IconHardDrive = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></svg>;
+const IconDots = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>;
+const IconChevron = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>;
 
 export default function Drive() {
   const [files, setFiles] = useState([]);
+  const [folders, setFolders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [confirmModal, setConfirmModal] = useState({ open: false, fileId: null });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeView, setActiveView] = useState('all');
+  const [currentFolderId, setCurrentFolderId] = useState(null);
+  const [breadcrumbs, setBreadcrumbs] = useState([]);
+  const [contextMenu, setContextMenu] = useState(null);
+  const [previewFile, setPreviewFile] = useState(null);
+  const [uploadQueue, setUploadQueue] = useState([]);
   const fileInputRef = useRef(null);
   const { toasts, addToast, removeToast } = useToast();
 
   useEffect(() => {
-    loadFiles();
-  }, []);
+    loadFiles(activeView, currentFolderId);
+  }, [activeView, currentFolderId]);
 
-  async function loadFiles() {
+  async function loadFiles(view, folderId) {
     setLoading(true);
     try {
-      const data = await getFiles();
-      setFiles(data);
+      const data = await getFiles(view, folderId);
+      setFiles(data.files || []);
+      setFolders(data.folders || []);
       setError(null);
     } catch (err) {
       setError(err.message);
@@ -47,6 +56,28 @@ export default function Drive() {
       setLoading(false);
     }
   }
+
+  const navigateToFolder = (folder) => {
+    if (folder) {
+      setCurrentFolderId(folder.id);
+      setBreadcrumbs([...breadcrumbs, folder]);
+    } else {
+      setCurrentFolderId(null);
+      setBreadcrumbs([]);
+    }
+    setActiveView('all');
+  };
+
+  const navigateBack = (index) => {
+    if (index === -1) {
+      navigateToFolder(null);
+    } else {
+      const newBreadcrumbs = breadcrumbs.slice(0, index + 1);
+      const target = newBreadcrumbs[newBreadcrumbs.length - 1];
+      setCurrentFolderId(target.id);
+      setBreadcrumbs(newBreadcrumbs);
+    }
+  };
 
   const handleDownload = async (file) => {
     try {
@@ -69,19 +100,72 @@ export default function Drive() {
   };
 
   const handleUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+    const filesArray = Array.from(e.target.files);
+    if (filesArray.length === 0) return;
 
+    for (const file of filesArray) {
+      const queueId = Math.random().toString(36).substring(7);
+      setUploadQueue(prev => [...prev, { id: queueId, name: file.name, progress: 0 }]);
+      
+      try {
+        // Simple progress simulation for UX
+        const interval = setInterval(() => {
+          setUploadQueue(prev => prev.map(item => 
+            item.id === queueId ? { ...item, progress: Math.min(item.progress + 10, 90) } : item
+          ));
+        }, 200);
+
+        await uploadFile(file, currentFolderId);
+        
+        clearInterval(interval);
+        setUploadQueue(prev => prev.filter(item => item.id !== queueId));
+        addToast(`${file.name} uploaded successfully!`, 'success');
+        loadFiles(activeView, currentFolderId);
+      } catch (err) {
+        addToast(`Upload failed for ${file.name}: ` + err.message, 'error');
+        setUploadQueue(prev => prev.filter(item => item.id !== queueId));
+      }
+    }
+    
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleCreateFolder = async () => {
+    const name = prompt('Enter folder name:');
+    if (!name) return;
     try {
-      await uploadFile(file);
-      addToast('File uploaded successfully!', 'success');
-      loadFiles();
+      await createFolder(name, currentFolderId);
+      addToast('Folder created', 'success');
+      loadFiles(activeView, currentFolderId);
     } catch (err) {
-      addToast('Upload failed: ' + err.message, 'error');
-    } finally {
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      addToast('Failed to create folder', 'error');
     }
   };
+
+  const handleToggleStar = async (item, type) => {
+    try {
+      if (type === 'file') {
+        await toggleFileStar(item.id);
+      } else {
+        await toggleFolderStar(item.id);
+      }
+      loadFiles(activeView, currentFolderId);
+    } catch (err) {
+      addToast('Failed to toggle star', 'error');
+    }
+  };
+
+  const onContextMenu = (e, item, type) => {
+    e.preventDefault();
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      item,
+      type
+    });
+  };
+
+  const closeContextMenu = () => setContextMenu(null);
 
   const formatSize = (bytes) => {
     if (bytes === 0) return '0 Bytes';
@@ -125,10 +209,16 @@ export default function Drive() {
           ref={fileInputRef} 
           onChange={handleUpload} 
           style={{ display: 'none' }} 
+          multiple
         />
-        <button className="btn-upload" onClick={() => fileInputRef.current?.click()}>
-          <IconUpload /> Upload File
-        </button>
+        <div className="sidebar-actions">
+          <button className="btn-upload" onClick={() => fileInputRef.current?.click()}>
+            <IconUpload /> Upload
+          </button>
+          <button className="btn-new-folder" onClick={handleCreateFolder}>
+            <IconFolder /> New Folder
+          </button>
+        </div>
 
         <nav className="drive-nav">
           <div className="nav-group">
@@ -186,9 +276,20 @@ export default function Drive() {
           </div>
         </header>
 
-        <div className="drive-content">
+        <div className="drive-content" onClick={closeContextMenu}>
           <div className="content-intro">
-            <h1>{VIEW_TITLES[activeView]}</h1>
+            <div className="title-row">
+              <h1>{VIEW_TITLES[activeView]}</h1>
+              <div className="breadcrumb-nav">
+                <button onClick={() => navigateBack(-1)}>Drive</button>
+                {breadcrumbs.map((b, i) => (
+                  <span key={b.id}>
+                    <IconChevron />
+                    <button onClick={() => navigateBack(i)}>{b.name}</button>
+                  </span>
+                ))}
+              </div>
+            </div>
             <p>{VIEW_DESCS[activeView]}</p>
           </div>
 
@@ -211,8 +312,34 @@ export default function Drive() {
             </div>
           ) : (
             <div className="file-grid">
+              {folders.map(folder => (
+                <div 
+                  key={folder.id} 
+                  className={`file-card folder-card ${folder.isStarred ? 'starred' : ''}`}
+                  onContextMenu={(e) => onContextMenu(e, folder, 'folder')}
+                  onDoubleClick={() => navigateToFolder(folder)}
+                >
+                  <div className="file-icon">
+                    <IconFolder />
+                  </div>
+                  <div className="file-details">
+                    <h3 title={folder.name}>{folder.name}</h3>
+                    <div className="file-meta">
+                      <span>Folder</span>
+                    </div>
+                  </div>
+                  <button className="card-menu-btn" onClick={(e) => onContextMenu(e, folder, 'folder')}>
+                    <IconDots />
+                  </button>
+                </div>
+              ))}
               {files.map(file => (
-                <div key={file.id} className="file-card">
+                <div 
+                  key={file.id} 
+                  className={`file-card ${file.isStarred ? 'starred' : ''}`}
+                  onContextMenu={(e) => onContextMenu(e, file, 'file')}
+                  onClick={() => ['image', 'pdf', 'text', 'video'].some(t => file.mimeType.includes(t)) && setPreviewFile(file)}
+                >
                   <div className="file-icon">
                     <IconFile />
                     <span className="file-ext">{file.name.split('.').pop().toUpperCase()}</span>
@@ -225,15 +352,9 @@ export default function Drive() {
                       <span>{new Date(file.updatedAt).toLocaleDateString()}</span>
                     </div>
                   </div>
-                  <div className="file-actions">
-                    <button title="Download" onClick={() => handleDownload(file)}>
-                      <IconDownload />
-                    </button>
-                    <button title="Delete" className="btn-delete" onClick={() => setConfirmModal({ open: true, fileId: file.id })}>
-                      <IconTrash />
-                    </button>
-                    <button title="Share"><IconShare /></button>
-                  </div>
+                  <button className="card-menu-btn" onClick={(e) => onContextMenu(e, file, 'file')}>
+                    <IconDots />
+                  </button>
                 </div>
               ))}
             </div>
@@ -243,15 +364,69 @@ export default function Drive() {
 
       <ToastContainer toasts={toasts} removeToast={removeToast} />
 
-      {confirmModal.open && (
-        <div className="confirm-overlay" onClick={() => setConfirmModal({ open: false, fileId: null })}>
-          <div className="confirm-modal" onClick={e => e.stopPropagation()}>
-            <h3>Delete File</h3>
-            <p>Are you sure? This action cannot be undone.</p>
-            <div className="confirm-actions">
-              <button className="confirm-cancel" onClick={() => setConfirmModal({ open: false, fileId: null })}>Cancel</button>
-              <button className="confirm-delete" onClick={() => handleDelete(confirmModal.fileId)}>Delete</button>
+      {/* Context Menu */}
+      {contextMenu && (
+        <div 
+          className="context-menu"
+          style={{ top: contextMenu.y, left: contextMenu.x }}
+          onClick={e => e.stopPropagation()}
+        >
+          <button onClick={() => { handleDownload(contextMenu.item); closeContextMenu(); }}>
+            <IconDownload /> Download
+          </button>
+          <button onClick={() => { handleToggleStar(contextMenu.item, contextMenu.type); closeContextMenu(); }}>
+            <IconStar /> {contextMenu.item.isStarred ? 'Unstar' : 'Star'}
+          </button>
+          <button onClick={() => { 
+            const newName = prompt('Enter new name:', contextMenu.item.name);
+            if (newName) renameFile(contextMenu.item.id, newName).then(() => loadFiles(activeView, currentFolderId));
+            closeContextMenu();
+          }}>
+            <IconFiles /> Rename
+          </button>
+          <div className="menu-divider" />
+          <button className="menu-danger" onClick={() => { setConfirmModal({ open: true, fileId: contextMenu.item.id }); closeContextMenu(); }}>
+            <IconTrash /> Delete
+          </button>
+        </div>
+      )}
+
+      {/* Preview Modal */}
+      {previewFile && (
+        <div className="preview-overlay" onClick={() => setPreviewFile(null)}>
+          <div className="preview-modal" onClick={e => e.stopPropagation()}>
+            <div className="preview-header">
+              <h3>{previewFile.name}</h3>
+              <button onClick={() => setPreviewFile(null)}><IconX /></button>
             </div>
+            <div className="preview-body">
+              {previewFile.mimeType.includes('image') && <img src={getDownloadUrl(previewFile.id)} alt={previewFile.name} />}
+              {previewFile.mimeType.includes('pdf') && <iframe src={getDownloadUrl(previewFile.id)} title="PDF Preview" />}
+              {previewFile.mimeType.includes('video') && <video controls src={getDownloadUrl(previewFile.id)} />}
+              {previewFile.mimeType.includes('text') && <iframe src={getDownloadUrl(previewFile.id)} title="Text Preview" />}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Upload Queue */}
+      {uploadQueue.length > 0 && (
+        <div className="upload-queue">
+          <div className="queue-header">
+            <span>Uploading {uploadQueue.length} files</span>
+          </div>
+          <div className="queue-items">
+            {uploadQueue.map(item => (
+              <div key={item.id} className="queue-item">
+                <div className="queue-info">
+                  <span className="queue-name">{item.name}</span>
+                  <span className="queue-progress-percent">{item.progress}%</span>
+                </div>
+                <div className="queue-progress-bar">
+                  <div className="queue-progress-fill" style={{ width: `${item.progress}%` }} />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}

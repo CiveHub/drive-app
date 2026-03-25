@@ -8,11 +8,62 @@ function getHeaders() {
   };
 }
 
-export async function getFiles() {
-  const res = await fetch(`${API_URL}/api/drive/files`, {
+export async function getFiles(view = 'all', folderId = null) {
+  const query = new URLSearchParams({ view });
+  if (folderId) query.append('folderId', folderId);
+  
+  const res = await fetch(`${API_URL}/api/drive/files?${query.toString()}`, {
     headers: getHeaders(),
   });
   if (!res.ok) throw new Error('Failed to fetch files');
+  return res.json();
+}
+
+export async function createFolder(name, parentId = null) {
+  const res = await fetch(`${API_URL}/api/drive/folders`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ name, parentId }),
+  });
+  if (!res.ok) throw new Error('Failed to create folder');
+  return res.json();
+}
+
+export async function renameFile(fileId, name) {
+  const res = await fetch(`${API_URL}/api/drive/files/${fileId}`, {
+    method: 'PATCH',
+    headers: getHeaders(),
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) throw new Error('Rename failed');
+  return res.json();
+}
+
+export async function moveFile(fileId, folderId) {
+  const res = await fetch(`${API_URL}/api/drive/files/${fileId}`, {
+    method: 'PATCH',
+    headers: getHeaders(),
+    body: JSON.stringify({ folderId }),
+  });
+  if (!res.ok) throw new Error('Move failed');
+  return res.json();
+}
+
+export async function toggleFileStar(fileId) {
+  const res = await fetch(`${API_URL}/api/drive/files/${fileId}/star`, {
+    method: 'POST',
+    headers: getHeaders(),
+  });
+  if (!res.ok) throw new Error('Toggle star failed');
+  return res.json();
+}
+
+export async function toggleFolderStar(folderId) {
+  const res = await fetch(`${API_URL}/api/drive/folders/${folderId}/star`, {
+    method: 'POST',
+    headers: getHeaders(),
+  });
+  if (!res.ok) throw new Error('Toggle star failed');
   return res.json();
 }
 
