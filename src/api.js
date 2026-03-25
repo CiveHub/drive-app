@@ -38,3 +38,28 @@ export async function downloadFile(fileId, fileName) {
   a.click();
   a.remove();
 }
+
+export async function uploadFile(file) {
+  const token = localStorage.getItem('civehub_token');
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const res = await fetch(`${API_URL}/api/drive/files/upload`, {
+    method: 'POST',
+    headers: {
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    },
+    body: formData,
+  });
+  if (!res.ok) throw new Error('Upload failed');
+  return res.json();
+}
+
+export async function deleteFile(fileId) {
+  const res = await fetch(`${API_URL}/api/drive/files/${fileId}`, {
+    method: 'DELETE',
+    headers: getHeaders(),
+  });
+  if (!res.ok) throw new Error('Delete failed');
+  return res.json();
+}
